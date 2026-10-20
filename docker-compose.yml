@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # Primary API Gateway & WebSocket Server
+  api:
+    build: .
+    container_name: omniqueue_api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - DEBUG=false
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=sqlite+aiosqlite:///./omniqueue.db
+      - JWT_SECRET_KEY=prod-jwt-secret-replace-with-vault-secret-123456
+      - WORKER_CONCURRENCY=8
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # High-Performance Redis Queue Broker
+  redis:
+    image: redis:7-alpine
+    container_name: omniqueue_redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  # Celery / Standalone Worker Node for GPU/Heavy Inference
+  worker:
+    build: .
+    container_name: omniqueue_worker
+    command: python -m app.queue.worker
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=sqlite+aiosqlite:///./omniqueue.db
+      - WORKER_CONCURRENCY=4
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redis_data:

@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniQueue AI — Async Generation & Multi-Tenant Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #090a0f;
+            --bg-surface: #12151f;
+            --bg-elevated: #1a1e2e;
+            --border: #23293d;
+            --border-focus: #3b82f6;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-purple: #a855f7;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --font-sans: 'Plus Jakarta Sans', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Top Bar */
+        header {
+            background: rgba(18, 21, 31, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-badge {
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.2rem;
+            color: white;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .brand-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            font-family: var(--font-mono);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            padding: 0.35rem 0.85rem;
+            border-radius: 9999px;
+            font-size: 0.8rem;
+            font-family: var(--font-mono);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.9); }
+        }
+
+        .btn-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.85rem;
+            transition: color 0.2s;
+            font-family: var(--font-mono);
+        }
+
+        .btn-link:hover {
+            color: var(--primary);
+        }
+
+        /* Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            width: 100%;
+            flex: 1;
+        }
+
+        /* Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(99, 102, 241, 0.4);
+        }
+
+        .metric-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .metric-value {
+            font-size: 1.85rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            letter-spacing: -0.03em;
+        }
+
+        .metric-caption {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            margin-top: 0.35rem;
+        }
+
+        /* Main Workspace Grid */
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 1024px) {
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Launcher Panel */
+        .panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .panel-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .tier-badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .tier-free { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .tier-pro { background: rgba(245, 158, 11, 0.15); color: var(--accent-yellow); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .tier-enterprise { background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); border: 1px solid rgba(168, 85, 247, 0.3); }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        label {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        select, input, textarea {
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 0.7rem 0.9rem;
+            border-radius: 8px;
+            font-family: var(--font-sans);
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        select:focus, input:focus, textarea:focus {
+            border-color: var(--border-focus);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            border: none;
+            padding: 0.85rem 1.25rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #4f46e5, #4338ca);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--bg-elevated);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: #252b3f;
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 0.5rem 0.9rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, 0.25);
+        }
+
+        /* Queue Lanes Monitor */
+        .queues-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 800px) {
+            .queues-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .queue-lane {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+        }
+
+        .lane-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+        }
+
+        .lane-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .lane-count {
+            background: var(--bg-base);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        /* Active Job Telemetry Display */
+        .telemetry-card {
+            background: #0d1017;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .progress-bar-wrap {
+            width: 100%;
+            height: 10px;
+            background: var(--bg-surface);
+            border-radius: 9999px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6366f1, #10b981);
+            border-radius: 9999px;
+            transition: width 0.4s ease;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+        }
+
+        .log-terminal {
+            background: #07080c;
+            border: 1px solid #1a1e2b;
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            min-height: 220px;
+            max-height: 320px;
+            overflow-y: auto;
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+
+        .log-line {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .log-time {
+            color: var(--text-dim);
+            user-select: none;
+        }
+
+        .log-msg {
+            color: #e2e8f0;
+        }
+
+        .log-success { color: var(--accent-green); }
+        .log-warning { color: var(--accent-yellow); }
+        .log-error { color: var(--accent-red); }
+        .log-highlight { color: #818cf8; font-weight: 600; }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 1.25rem 2rem;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-surface);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <div class="logo-badge">⚡</div>
+            <div>
+                <div class="brand-title">OmniQueue AI Engine</div>
+                <div class="brand-subtitle">Distributed Async AI Task Queue & Multi-Tenant SaaS</div>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <div class="status-pill">
+                <span class="dot" id="system-dot"></span>
+                <span id="system-status-text">Connected</span>
+            </div>
+            <a href="/docs" target="_blank" class="btn-link">API Docs (Swagger) &nearr;</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Top Telemetry Metrics -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">
+                    <span>Active Queue Depth</span>
+                    <span>📊</span>
+                </div>
+                <div class="metric-value" id="val-queued">0</div>
+                <div class="metric-caption">Pending async tasks across lanes</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-label">
+                    <span>Concurrent Workers</span>
+                    <span>⚙️</span>
+                </div>
+                <div class="metric-value" id="val-workers">4</div>
+                <div class="metric-caption">Healthy worker consumer loops</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-label">
+                    <span>Tenant Compute Credits</span>
+                    <span>💳</span>
+                </div>
+                <div class="metric-value" style="color: #10b981;" id="val-credits">2,000</div>
+                <div class="metric-caption">Atomic quota deducted per task</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-label">
+                    <span>Rate Limit Quota</span>
+                    <span>⏱️</span>
+                </div>
+                <div class="metric-value" style="color: #6366f1;" id="val-ratelimit">60 / min</div>
+                <div class="metric-caption">Redis sliding-window threshold</div>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="workspace-grid">
+            <!-- Left Launcher -->
+            <div class="panel">
+                <div class="panel-title">
+                    <span>Launch AI Job</span>
+                    <span class="tier-badge tier-pro" id="current-tier-badge">PRO TIER</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Simulated Tenant Organization</label>
+                    <select id="tenant-select" onchange="onTenantChange()">
+                        <option value="pro">Pro Developer Org (High Priority Queue)</option>
+                        <option value="free">Free Starter Org (Low Priority Queue)</option>
+                        <option value="enterprise">Enterprise Dedicated (Critical Priority)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>AI Generation Task Pipeline</label>
+                    <select id="task-select">
+                        <option value="audio_transcription">🎙️ Whisper Speech Transcription (5 credits)</option>
+                        <option value="video_face_anim">🎬 OVTX Neural Face Animation (25 credits)</option>
+                        <option value="video_upscale">🎞️ 4K AI Video Upscaler (30 credits)</option>
+                        <option value="image_bg_removal">🖼️ Rembg Bulk Foreground Cutout (2 credits)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Job Payload (JSON)</label>
+                    <textarea id="payload-input" rows="4" style="font-family: var(--font-mono); font-size: 0.8rem;">{
+  "audio_url": "https://assets.sample.com/speech.mp3",
+  "model_size": "whisper-large-v3",
+  "language": "ur",
+  "diarization": true
+}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Stream Mode</label>
+                    <select id="stream-mode">
+                        <option value="ws">Real-Time WebSockets (ws://)</option>
+                        <option value="sse">Server-Sent Events (SSE / EventSource)</option>
+                    </select>
+                </div>
+
+                <button class="btn-primary" onclick="submitJob()" id="btn-submit">
+                    <span>⚡ Dispatch Async Task</span>
+                </button>
+
+                <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                    <button class="btn-secondary" style="flex: 1;" onclick="upgradeTenant('PRO')">Set PRO</button>
+                    <button class="btn-secondary" style="flex: 1;" onclick="upgradeTenant('FREE')">Set FREE</button>
+                    <button class="btn-secondary" style="flex: 1;" onclick="topupCredits(1000)">+1k Credits</button>
+                </div>
+            </div>
+
+            <!-- Right Telemetry & Queue Monitor -->
+            <div class="panel">
+                <div class="panel-title">
+                    <span>Priority Queue Lanes & Worker Telemetry</span>
+                    <span style="font-size: 0.8rem; font-family: var(--font-mono); color: var(--text-dim);" id="connection-mode">Broker: Connected</span>
+                </div>
+
+                <!-- Priority Queue Lanes -->
+                <div class="queues-container">
+                    <div class="queue-lane" style="border-top: 3px solid var(--accent-purple);">
+                        <div class="lane-header">
+                            <span class="lane-title"><span style="color: var(--accent-purple);">●</span> Critical Lane</span>
+                            <span class="lane-count" id="lane-critical-count">0</span>
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--text-dim);">Enterprise Dedicated Workers</div>
+                    </div>
+
+                    <div class="queue-lane" style="border-top: 3px solid var(--accent-yellow);">
+                        <div class="lane-header">
+                            <span class="lane-title"><span style="color: var(--accent-yellow);">●</span> High Lane</span>
+                            <span class="lane-count" id="lane-high-count">0</span>
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--text-dim);">Pro Tier (Fast-Track)</div>
+                    </div>
+
+                    <div class="queue-lane" style="border-top: 3px solid var(--accent-green);">
+                        <div class="lane-header">
+                            <span class="lane-title"><span style="color: var(--accent-green);">●</span> Low Lane</span>
+                            <span class="lane-count" id="lane-low-count">0</span>
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--text-dim);">Free Tier (Standard)</div>
+                    </div>
+                </div>
+
+                <!-- Active Stream Console -->
+                <div class="telemetry-card">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.95rem;" id="active-job-header">No Active Job</div>
+                            <div style="font-size: 0.75rem; color: var(--text-dim); font-family: var(--font-mono);" id="active-job-sub">Dispatch a task to view real-time WebSocket telemetry</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <span style="font-weight: 700; font-family: var(--font-mono); font-size: 1.1rem;" id="progress-percent">0%</span>
+                            <button class="btn-danger" id="btn-cancel" onclick="cancelActiveJob()" style="display: none;">Abort Job</button>
+                        </div>
+                    </div>
+
+                    <div class="progress-bar-wrap">
+                        <div class="progress-fill" id="progress-bar"></div>
+                    </div>
+
+                    <div class="log-terminal" id="log-terminal">
+                        <div class="log-line">
+                            <span class="log-time">[SYSTEM]</span>
+                            <span class="log-msg">OmniQueue AI Engine initialized. Worker pool standby (4 concurrent threads).</span>
+                        </div>
+                        <div class="log-line">
+                            <span class="log-time">[SYSTEM]</span>
+                            <span class="log-msg">Ready to accept audio/video generation requests without HTTP thread blocking.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div>OmniQueue AI &bull; Production Distributed Architecture &bull; Celery/Redis Async Paradigm</div>
+        <div style="font-family: var(--font-mono);">HTTP 202 Accepted &bull; WebSocket &bull; SSE &bull; DLQ</div>
+    </footer>
+
+    <script>
+        let currentAuthToken = null;
+        let currentTenantId = null;
+        let currentActiveJobId = null;
+        let activeSocket = null;
+        let activeEventSource = null;
+
+        // Auto authenticate on load
+        async function initDemoSession() {
+            try {
+                // Register or login a demo pro tenant
+                const res = await fetch("/api/v1/auth/signup", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        organization_name: "Demo Studio",
+                        email: "REMOVED",
+                        password: "REMOVED",
+                        tier: "PRO"
+                    })
+                });
+                
+                let data;
+                if (res.status === 201) {
+                    data = await res.json();
+                } else {
+                    // Already created -> login
+                    const loginRes = await fetch("/api/v1/auth/login", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            email: "REMOVED",
+                            password: "REMOVED"
+                        })
+                    });
+                    data = await loginRes.json();
+                }
+
+                currentAuthToken = data.access_token;
+                currentTenantId = data.tenant_id;
+                updateTenantUI(data);
+                appendLog("SYSTEM", "Authenticated as Demo Tenant (PRO Tier). Initial credits: " + data.credit_balance, "log-highlight");
+            } catch (err) {
+                console.error("Auth init error:", err);
+            }
+        }
+
+        function updateTenantUI(data) {
+            document.getElementById("val-credits").innerText = Number(data.credit_balance).toLocaleString();
+            document.getElementById("current-tier-badge").innerText = data.tier + " TIER";
+            document.getElementById("current-tier-badge").className = "tier-badge tier-" + data.tier.toLowerCase();
+            document.getElementById("val-ratelimit").innerText = data.tier === "ENTERPRISE" ? "300 / min" : (data.tier === "PRO" ? "60 / min" : "10 / min");
+        }
+
+        async function pollTelemetry() {
+            try {
+                const res = await fetch("/api/v1/metrics");
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById("val-queued").innerText = data.total_queued_jobs;
+                    document.getElementById("val-workers").innerText = data.active_workers;
+                    
+                    data.queues.forEach(q => {
+                        if (q.queue_name.includes("critical")) document.getElementById("lane-critical-count").innerText = q.pending_jobs;
+                        if (q.queue_name.includes("high")) document.getElementById("lane-high-count").innerText = q.pending_jobs;
+                        if (q.queue_name.includes("low")) document.getElementById("lane-low-count").innerText = q.pending_jobs;
+                    });
+                }
+            } catch (err) {
+                console.warn("Telemetry poll error:", err);
+            }
+        }
+
+        setInterval(pollTelemetry, 1500);
+
+        function appendLog(tag, msg, extraClass = "") {
+            const term = document.getElementById("log-terminal");
+            const now = new Date().toLocaleTimeString();
+            const div = document.createElement("div");
+            div.className = "log-line";
+            div.innerHTML = `<span class="log-time">[${now}]</span> <span class="log-msg ${extraClass}">${msg}</span>`;
+            term.appendChild(div);
+            term.scrollTop = term.scrollHeight;
+        }
+
+        async function onTenantChange() {
+            const val = document.getElementById("tenant-select").value.toUpperCase();
+            await upgradeTenant(val);
+        }
+
+        async function upgradeTenant(tier) {
+            if (!currentAuthToken) return;
+            try {
+                const res = await fetch("/api/v1/tenants/upgrade", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${currentAuthToken}`
+                    },
+                    body: JSON.stringify({ tier: tier })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    updateTenantUI(data);
+                    appendLog("BILLING", `Organization switched to ${tier} tier. Queue priority & rate-limits adjusted!`, "log-warning");
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function topupCredits(amount) {
+            if (!currentAuthToken) return;
+            try {
+                const res = await fetch("/api/v1/tenants/topup", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${currentAuthToken}`
+                    },
+                    body: JSON.stringify({ credits: amount })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    updateTenantUI(data);
+                    appendLog("BILLING", `Successfully topped up ${amount} compute credits.`, "log-success");
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function submitJob() {
+            if (!currentAuthToken) {
+                alert("Session not ready. Refreshing...");
+                return;
+            }
+
+            const taskType = document.getElementById("task-select").value;
+            let payloadObj = {};
+            try {
+                payloadObj = JSON.parse(document.getElementById("payload-input").value);
+            } catch (e) {
+                alert("Invalid JSON in Payload input.");
+                return;
+            }
+
+            const streamMode = document.getElementById("stream-mode").value;
+            const submitBtn = document.getElementById("btn-submit");
+            submitBtn.disabled = true;
+
+            appendLog("API", `Submitting async request POST /api/v1/jobs [Type: ${taskType}]...`);
+
+            try {
+                const res = await fetch("/api/v1/jobs", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${currentAuthToken}`
+                    },
+                    body: JSON.stringify({
+                        job_type: taskType,
+                        payload: payloadObj
+                    })
+                });
+
+                if (res.status === 202) {
+                    const job = await res.json();
+                    currentActiveJobId = job.id;
+                    document.getElementById("active-job-header").innerText = `Job ID: ${job.id.substring(0, 13)}... (${job.job_type})`;
+                    document.getElementById("active-job-sub").innerText = `Priority: ${job.priority} | Status: ${job.status}`;
+                    document.getElementById("btn-cancel").style.display = "inline-block";
+                    updateProgress(0);
+
+                    appendLog("QUEUE", `Job accepted (HTTP 202). Enqueued in ${job.priority} lane.`, "log-highlight");
+
+                    // Refresh tenant balance
+                    const tenantRes = await fetch("/api/v1/tenants/me", {
+                        headers: { "Authorization": `Bearer ${currentAuthToken}` }
+                    });
+                    if (tenantRes.ok) updateTenantUI(await tenantRes.json());
+
+                    // Start streaming
+                    if (streamMode === "ws") {
+                        startWebSocketStream(job.websocket_url);
+                    } else {
+                        startSSEStream(job.sse_url);
+                    }
+                } else if (res.status === 429) {
+                    const err = await res.json();
+                    appendLog("RATE-LIMIT", `HTTP 429: ${err.detail.error}. Limit: ${err.detail.limit} req/min.`, "log-error");
+                } else if (res.status === 402) {
+                    const err = await res.json();
+                    appendLog("QUOTA", `HTTP 402: Insufficient credits. Cost: ${err.detail.required_credits}, Balance: ${err.detail.current_balance}.`, "log-error");
+                } else {
+                    const err = await res.json();
+                    appendLog("ERROR", `Request rejected: ${JSON.stringify(err)}`, "log-error");
+                }
+            } catch (err) {
+                appendLog("NET-ERROR", `Failed to connect: ${err.message}`, "log-error");
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        function updateProgress(percent) {
+            document.getElementById("progress-bar").style.width = percent + "%";
+            document.getElementById("progress-percent").innerText = percent + "%";
+        }
+
+        function startWebSocketStream(url) {
+            if (activeSocket) activeSocket.close();
+            if (activeEventSource) activeEventSource.close();
+
+            appendLog("WS", `Connecting WebSocket to ${url}...`);
+            activeSocket = new WebSocket(url);
+
+            activeSocket.onopen = () => {
+                appendLog("WS", "WebSocket channel OPEN. Streaming live progress & worker steps...", "log-highlight");
+            };
+
+            activeSocket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.progress !== undefined) updateProgress(data.progress);
+                if (data.message) appendLog("WORKER", data.message);
+                if (data.status === "COMPLETED") {
+                    appendLog("FINISHED", "Task completed with 100% success! Output artifact ready.", "log-success");
+                    document.getElementById("btn-cancel").style.display = "none";
+                } else if (data.status === "FAILED") {
+                    appendLog("FAILED", `Task failed: ${data.message}`, "log-error");
+                    document.getElementById("btn-cancel").style.display = "none";
+                } else if (data.status === "CANCELLED") {
+                    appendLog("CANCELLED", "Task execution halted mid-flight.", "log-warning");
+                    document.getElementById("btn-cancel").style.display = "none";
+                }
+            };
+
+            activeSocket.onerror = (e) => {
+                appendLog("WS", "WebSocket streaming encountered an issue.", "log-error");
+            };
+        }
+
+        function startSSEStream(url) {
+            if (activeSocket) activeSocket.close();
+            if (activeEventSource) activeEventSource.close();
+
+            appendLog("SSE", `Subscribing to Server-Sent Events (SSE) at ${url}...`);
+            activeEventSource = new EventSource(url);
+
+            activeEventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.progress !== undefined) updateProgress(data.progress);
+                if (data.message) appendLog("SSE-WORKER", data.message);
+                if (data.status === "COMPLETED") {
+                    appendLog("FINISHED", "Task completed via SSE streaming!", "log-success");
+                    activeEventSource.close();
+                    document.getElementById("btn-cancel").style.display = "none";
+                }
+            };
+
+            activeEventSource.onerror = () => {
+                activeEventSource.close();
+            };
+        }
+
+        async function cancelActiveJob() {
+            if (!currentActiveJobId || !currentAuthToken) return;
+            try {
+                const res = await fetch(`/api/v1/jobs/${currentActiveJobId}/cancel`, {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${currentAuthToken}` }
+                });
+                if (res.ok) {
+                    appendLog("CANCEL", `Dispatched cancellation signal for job ${currentActiveJobId}`, "log-warning");
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener("load", () => {
+            initDemoSession();
+            pollTelemetry();
+        });
+    </script>
+</body>
+</html>

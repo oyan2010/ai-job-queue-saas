@@ -1,0 +1,30 @@
+# Byte-compiled
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Database & Testing artifacts
+*.db
+*.sqlite3
+omniqueue.db
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments
+.env
+.env.*
+!.env.example
+.venv
+env/
+venv/
+
+# Docker & local data
+volumes/
+redis_data/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
