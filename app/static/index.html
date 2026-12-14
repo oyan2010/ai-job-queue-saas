@@ -634,44 +634,18 @@
         let activeSocket = null;
         let activeEventSource = null;
 
-        // Auto authenticate on load
+        // Authentication is intentionally manual. Never embed demo or
+        // production credentials in client-side code. Paste a short-lived
+        // access token issued by the API into session storage for local demos:
+        // sessionStorage.setItem("omniqueue_access_token", "<token>")
         async function initDemoSession() {
-            try {
-                // Register or login a demo pro tenant
-                const res = await fetch("/api/v1/auth/signup", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        organization_name: "Demo Studio",
-                        email: "REMOVED",
-                        password: "REMOVED",
-                        tier: "PRO"
-                    })
-                });
-                
-                let data;
-                if (res.status === 201) {
-                    data = await res.json();
-                } else {
-                    // Already created -> login
-                    const loginRes = await fetch("/api/v1/auth/login", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            email: "REMOVED",
-                            password: "REMOVED"
-                        })
-                    });
-                    data = await loginRes.json();
-                }
-
-                currentAuthToken = data.access_token;
-                currentTenantId = data.tenant_id;
-                updateTenantUI(data);
-                appendLog("SYSTEM", "Authenticated as Demo Tenant (PRO Tier). Initial credits: " + data.credit_balance, "log-highlight");
-            } catch (err) {
-                console.error("Auth init error:", err);
+            currentAuthToken = sessionStorage.getItem("omniqueue_access_token");
+            currentTenantId = sessionStorage.getItem("omniqueue_tenant_id");
+            if (!currentAuthToken) {
+                appendLog("SYSTEM", "Not authenticated. Sign in through the API and store a short-lived access token in session storage to use protected actions.", "log-highlight");
+                return;
             }
+            appendLog("SYSTEM", "Authenticated with a session token supplied by the user.", "log-highlight");
         }
 
         function updateTenantUI(data) {
